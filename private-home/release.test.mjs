@@ -124,9 +124,9 @@ test('input and secret size limits', () => {
   assert.throws(() => prepare(Buffer.from([255]), 'sample'));
   assert.throws(() => prepare(Buffer.from('plain text'), 'sample'));
   assert.throws(() => prepare(bytes(720000), 'sample'));
-  const parts = prepare(bytes(700000), 'sample');
-  assert.equal(Object.keys(parts).length, 21);
-  for (const value of Object.values(parts)) assert.ok(value.length <= 48000);
+  const parts = prepare(bytes(708000), 'sample');
+  assert.equal(Object.keys(parts).length, 29);
+  for (const value of Object.values(parts)) assert.ok(value.length <= 35000);
   unpack(parts);
 });
 

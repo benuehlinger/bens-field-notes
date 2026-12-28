@@ -42,7 +42,7 @@ Local Pages dev uses Wrangler's middleware bundler. Production skips bundling.
    the last successful release in place. Stop on failure.
 3. After explicit approval only, run `node private-home/local.mjs upload --approved`.
    For a synthetic rollout use the isolated `HOME="$stage"` on this command too,
-   with `GH_CONFIG_DIR` set to the original GitHub CLI config directory. Never mix
+   with `GH_TOKEN` supplied through the environment from the authenticated CLI. Never mix
    staging and production credentials. The CLI sends each part over stdin to GitHub
    Actions secrets, then updates the manifest last. Retry the complete upload after
    interruption. Mixed releases fail validation. Older surplus parts are ignored.

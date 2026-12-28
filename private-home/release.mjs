@@ -3,7 +3,8 @@ import { gzipSync } from 'node:zlib';
 import { isUtf8 } from 'node:buffer';
 
 const maxBytes = 700 * 1024;
-const chunkSize = 48000;
+// Leave room for GitHub CLI sealed-box and base64 expansion.
+const chunkSize = 35000;
 const sha = (value) => createHash('sha256').update(value).digest();
 const chunkName = (i) => 'HOME_PART_' + String(i).padStart(2, '0');
 
@@ -37,7 +38,7 @@ export function unpack(parts) {
     version !== 1 ||
     !Number.isInteger(count) ||
     count < 1 ||
-    count > 20 ||
+    count > 28 ||
     !hex(passwordDigest) ||
     !hex(sessionKey)
   )

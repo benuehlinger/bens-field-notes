@@ -66,6 +66,14 @@ jobs:
           HOME_PART_17: ${{ secrets.HOME_PART_17 }}
           HOME_PART_18: ${{ secrets.HOME_PART_18 }}
           HOME_PART_19: ${{ secrets.HOME_PART_19 }}
+          HOME_PART_20: ${{ secrets.HOME_PART_20 }}
+          HOME_PART_21: ${{ secrets.HOME_PART_21 }}
+          HOME_PART_22: ${{ secrets.HOME_PART_22 }}
+          HOME_PART_23: ${{ secrets.HOME_PART_23 }}
+          HOME_PART_24: ${{ secrets.HOME_PART_24 }}
+          HOME_PART_25: ${{ secrets.HOME_PART_25 }}
+          HOME_PART_26: ${{ secrets.HOME_PART_26 }}
+          HOME_PART_27: ${{ secrets.HOME_PART_27 }}
       - name: Publish worker
         env:
           WRANGLER_LOG_PATH: ${{ runner.temp }}/wrangler.log
