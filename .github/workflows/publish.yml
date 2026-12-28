@@ -1,9 +1,13 @@
 name: Deploy to Cloudflare Pages
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      production:
+        description: Publish reviewed public pages
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,22 +17,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  check:
-    if: github.repository == 'benuehlinger/bens-field-notes' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: '24'
-          package-manager-cache: false
-      - run: node --test private-home/*.test.mjs
-
   deploy:
-    needs: check
-    if: github.repository == 'benuehlinger/bens-field-notes' && github.ref == 'refs/heads/main'
+    if: inputs.production && github.repository == 'benuehlinger/bens-field-notes' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -41,40 +31,14 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - run: npm ci --prefix private-home --ignore-scripts --no-audit --no-fund
-      - name: Assemble private worker
-        run: node private-home/assemble.mjs
+      - run: npm ci --prefix static-pages --ignore-scripts --no-audit --no-fund
+      - run: node --test static-pages/*.test.mjs
+      - name: Assemble reviewed public pages
+        run: node static-pages/assemble.mjs
         env:
-          HOME_MANIFEST: ${{ secrets.HOME_MANIFEST }}
-          HOME_PART_00: ${{ secrets.HOME_PART_00 }}
-          HOME_PART_01: ${{ secrets.HOME_PART_01 }}
-          HOME_PART_02: ${{ secrets.HOME_PART_02 }}
-          HOME_PART_03: ${{ secrets.HOME_PART_03 }}
-          HOME_PART_04: ${{ secrets.HOME_PART_04 }}
-          HOME_PART_05: ${{ secrets.HOME_PART_05 }}
-          HOME_PART_06: ${{ secrets.HOME_PART_06 }}
-          HOME_PART_07: ${{ secrets.HOME_PART_07 }}
-          HOME_PART_08: ${{ secrets.HOME_PART_08 }}
-          HOME_PART_09: ${{ secrets.HOME_PART_09 }}
-          HOME_PART_10: ${{ secrets.HOME_PART_10 }}
-          HOME_PART_11: ${{ secrets.HOME_PART_11 }}
-          HOME_PART_12: ${{ secrets.HOME_PART_12 }}
-          HOME_PART_13: ${{ secrets.HOME_PART_13 }}
-          HOME_PART_14: ${{ secrets.HOME_PART_14 }}
-          HOME_PART_15: ${{ secrets.HOME_PART_15 }}
-          HOME_PART_16: ${{ secrets.HOME_PART_16 }}
-          HOME_PART_17: ${{ secrets.HOME_PART_17 }}
-          HOME_PART_18: ${{ secrets.HOME_PART_18 }}
-          HOME_PART_19: ${{ secrets.HOME_PART_19 }}
-          HOME_PART_20: ${{ secrets.HOME_PART_20 }}
-          HOME_PART_21: ${{ secrets.HOME_PART_21 }}
-          HOME_PART_22: ${{ secrets.HOME_PART_22 }}
-          HOME_PART_23: ${{ secrets.HOME_PART_23 }}
-          HOME_PART_24: ${{ secrets.HOME_PART_24 }}
-          HOME_PART_25: ${{ secrets.HOME_PART_25 }}
-          HOME_PART_26: ${{ secrets.HOME_PART_26 }}
-          HOME_PART_27: ${{ secrets.HOME_PART_27 }}
-      - name: Publish worker
+          STATIC_RELEASE: ${{ secrets.STATIC_RELEASE }}
+          TARGET: production
+      - name: Publish static pages
         env:
           WRANGLER_LOG_PATH: ${{ runner.temp }}/wrangler.log
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -82,13 +46,13 @@ jobs:
         run: |
           set -o pipefail
           cd "$RUNNER_TEMP"
-          output=$("$GITHUB_WORKSPACE/private-home/node_modules/.bin/wrangler" pages deploy pages \
+          output=$("$GITHUB_WORKSPACE/static-pages/node_modules/.bin/wrangler" pages deploy pages \
             --project-name=bens-field-notes --branch=main --commit-hash="$GITHUB_SHA" \
-            --no-bundle --upload-source-maps=false 2>/dev/null) || {
+            --commit-message="Static release" 2>/dev/null) || {
               echo 'Pages deployment failed.'
               exit 1
             }
-          printf '%s\n' "$output" | node "$GITHUB_WORKSPACE/private-home/hostname.mjs"
+          printf '%s\n' "$output" | node "$GITHUB_WORKSPACE/static-pages/hostname.mjs"
       - name: Remove release and logs
         if: always()
         run: rm -rf "$RUNNER_TEMP/pages" "$RUNNER_TEMP/wrangler.log"
