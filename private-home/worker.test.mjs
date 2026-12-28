@@ -35,7 +35,7 @@ async function fixture(t, overrides = {}) {
     })
     assert.equal(response.headers.get('Cache-Control'), 'no-store')
     assert.match(response.headers.get('X-Robots-Tag'), /noindex/)
-    assert.equal(response.headers.get('Referrer-Policy'), 'no-referrer')
+    assert.equal(response.headers.get('Referrer-Policy'), 'same-origin')
     assert.match(response.headers.get('Content-Security-Policy'), /default-src 'none'/)
     return response
   }
@@ -84,7 +84,11 @@ test('login and logout require the exact origin and reject cross-site metadata',
     }
     assert.equal((await fetch(path, { method: 'POST' })).status, 403)
   }
-  assert.equal((await fetch('/login', post('wrong'))).status, 401)
+  const rejected = await fetch('/login', post('wrong'))
+  assert.equal(rejected.status, 401)
+  const feedback = await rejected.text()
+  assert.match(feedback, /aria-invalid="true" aria-describedby="password-error"/)
+  assert.match(feedback, /role="alert">Incorrect password\. Try again\./)
   assert.equal((await fetch('/login', post('x'.repeat(8192)))).status, 401)
 })
 

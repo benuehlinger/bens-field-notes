@@ -5,7 +5,46 @@ const cookieName = '__Host-private-home'
 const lifetime = 8 * 60 * 60
 const cookieOptions = 'Path=/; Secure; HttpOnly; SameSite=Strict'
 const hexKey = /^[0-9a-f]{64}$/
-const login = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in</title><main><h1>Sign in</h1><form action="/login" method="post"><label>Password <input type="password" name="password" autocomplete="current-password" required></label> <button>Sign in</button></form></main></html>'
+function loginPage(invalid = false) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${invalid ? 'Incorrect password — Sign in' : 'Sign in'}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #f6f6f4;
+      color: #20201f;
+      font: 1rem/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif;
+    }
+    main { width: min(100% - 3rem, 20rem); margin: clamp(4rem, 18vh, 12rem) auto 3rem; }
+    h1 { margin: 0 0 1.75rem; font-size: 2rem; line-height: 1.15; letter-spacing: -.035em; }
+    label { display: block; margin-bottom: .375rem; font-weight: 500; }
+    input, button { border-radius: 2px; font: inherit; }
+    input { display: block; width: 100%; border: 1px solid #777774; padding: .625rem .75rem; }
+    button { margin-top: 1rem; padding: .625rem 1rem; border: 0; background: #252524; color: #fff; cursor: pointer; }
+    button:hover { background: #40403e; }
+    :focus-visible { outline: 2px solid #20201f; outline-offset: 3px; }
+    [aria-invalid="true"] { border-color: #942f28; }
+    #password-error { margin: .5rem 0 0; color: #942f28; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Sign in</h1>
+    <form action="/login" method="post">
+      <label for="password">Password</label>
+      <input id="password" type="password" name="password" autocomplete="current-password" required${invalid ? ' aria-invalid="true" aria-describedby="password-error" autofocus' : ''}>
+      ${invalid ? '<p id="password-error" role="alert">Incorrect password. Try again.</p>' : ''}
+      <button type="submit">Sign in</button>
+    </form>
+  </main>
+</body>
+</html>`
+}
 
 function respond(body, status = 200, headers) {
   const response = new Response(body, { status, headers })
@@ -13,7 +52,7 @@ function respond(body, status = 200, headers) {
   response.headers.set('Cache-Control', 'no-store')
   response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive')
   response.headers.set('X-Content-Type-Options', 'nosniff')
-  response.headers.set('Referrer-Policy', 'no-referrer')
+  response.headers.set('Referrer-Policy', 'same-origin')
   response.headers.set('Content-Security-Policy', "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src data: blob:; frame-src 'self' about:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
   return response
 }
@@ -105,7 +144,7 @@ export default {
       }
       if (request.method === 'GET' && url.pathname === '/') {
         const contentKey = await readSession(request, url)
-        return respond(contentKey ? await openHome(contentKey) : login)
+        return respond(contentKey ? await openHome(contentKey) : loginPage())
       }
       if (request.method === 'POST' && (url.pathname === '/login' || url.pathname === '/logout')) {
         const fetchSite = request.headers.get('Sec-Fetch-Site')
@@ -116,7 +155,7 @@ export default {
           return respond(null, 303, { Location: '/', 'Set-Cookie': cookieName + '=; Max-Age=0; ' + cookieOptions })
         }
         const password = await readPassword(request)
-        if (!password || !(await validPassword(password))) return respond(login, 401)
+        if (!password || !(await validPassword(password))) return respond(loginPage(true), 401)
         const contentKey = await crypto.subtle.digest('SHA-256', encoder.encode('home-content-v1:' + password))
         const session = await makeSession(url, contentKey)
         return respond(null, 303, { Location: '/', 'Set-Cookie': cookieName + '=' + session + '; Max-Age=' + lifetime + '; ' + cookieOptions })
