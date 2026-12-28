@@ -1,0 +1,72 @@
+name: Retire superseded Pages builds
+on: workflow_dispatch
+permissions: {}
+jobs:
+  retire:
+    if: github.repository == 'benuehlinger/bens-field-notes' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify production and remove superseded builds
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, requests, sys, uuid
+          def api(path, method='GET', body=None):
+              try:
+                  r = requests.request(method, 'https://api.cloudflare.com/client/v4'+path,
+                      headers={'Authorization':'Bearer '+os.environ['TOKEN']},
+                      json=body, timeout=25, allow_redirects=False)
+                  if r.ok and r.json()['success']:
+                      return r.json()['result']
+                  print(method, 'failed', r.status_code)
+              except Exception:
+                  print('Request failed')
+              return None
+          root = '/accounts/'+os.environ['ACCOUNT']+'/pages/projects/bens-field-notes'
+          def sha(d):
+              return d['deployment_trigger']['metadata'].get('commit_hash','')
+          project = api(root)
+          if not project: sys.exit('Cannot read project')
+          current = project['canonical_deployment']
+          print('Domains', project['domains'])
+          if sha(current) != '00dfb74ba36aa05b609d479fb2bd3a9f70bda344' or current['latest_stage']['status'] != 'success':
+              sys.exit('Unexpected production')
+          allowed = {
+              'bd236c41b0d9d645f44367e5a254037d371b946f6cca1c48ace6706b73a7c6b4',
+              'afd396c3ca07b70b9b0218dda67ac44d888eb6415893506639463425357f4c7b',
+              '45c20f49a66bafd147af891e47a818dc336abcd10c56e06596401378a5a5c239',
+              '507b30c69634112824e3ffebd4a7b19d0f3b1d52b695376afe9ffcdc816b350f',
+              '04c12767e3320e75cb65b858c2c83c014794bc5ddac21bf716325dfdd18cfc71',
+              '757b534a3e34531d0d184bf81d463ed892f2ccbf11e419d95d6dd4ed1f6f45c3',
+              'd2e0175a57caf488f7a84e001c80a544779a812a9f2890f1b2620c89bc11f5f4'
+          }
+          def targets():
+              builds = api(root+'/deployments?per_page=25')
+              if not builds: sys.exit('Cannot list builds')
+              result = []
+              for d in builds:
+                  if d['id'] == current['id']: continue
+                  key = hashlib.sha256((d['id'][:8]+sha(d)).encode()).hexdigest()
+                  if key in allowed and d['environment']=='production' and d['deployment_trigger']['metadata']['branch']=='main':
+                      result.append(str(uuid.UUID(d['id'])))
+                      print('Matched', key[:8], 'aliases', len(d.get('aliases') or []))
+                  elif d['created_on'] >= '2026-12-28':
+                      print('Unmatched build', d['created_on'], d['environment'])
+              return result
+          ids = targets()
+          if len(ids) > 7: sys.exit('Unexpected count')
+          for id in ids:
+              api(root+'/deployments/'+id, 'DELETE')
+          left = targets()
+          print('Matched',len(ids),'remaining',len(left))
+          zones = api('/zones?name=bensnotes.fyi')
+          if zones and len(zones)==1 and zones[0]['name']=='bensnotes.fyi':
+              files = ['https://'+host+'/'+p for host in project['domains'] if host in ('bensnotes.fyi','www.bensnotes.fyi')
+                       for p in ('','index.html','lookbook','lookbook.html','moodboard','moodboard.html')]
+              print('Scoped purge',bool(api('/zones/'+zones[0]['id']+'/purge_cache','POST',{'files':files})))
+          else: print('Zone unavailable')
+          if left: sys.exit('Incomplete retirement')
+          PY
