@@ -49,7 +49,7 @@ function loginPage(invalid = false) {
 function respond(body, status = 200, headers) {
   const response = new Response(body, { status, headers })
   response.headers.set('Content-Type', 'text/html; charset=utf-8')
-  response.headers.set('Cache-Control', 'no-store')
+  response.headers.set('Cache-Control', 'no-store, no-transform')
   response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive')
   response.headers.set('X-Content-Type-Options', 'nosniff')
   response.headers.set('Referrer-Policy', 'same-origin')

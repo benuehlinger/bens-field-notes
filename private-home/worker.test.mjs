@@ -33,7 +33,7 @@ async function fixture(t, overrides = {}) {
     const response = await worker.fetch(new Request(new URL(path, origin), init), {
       get ASSETS() { assert.fail('Unexpected asset access') },
     })
-    assert.equal(response.headers.get('Cache-Control'), 'no-store')
+    assert.equal(response.headers.get('Cache-Control'), 'no-store, no-transform')
     assert.match(response.headers.get('X-Robots-Tag'), /noindex/)
     assert.equal(response.headers.get('Referrer-Policy'), 'same-origin')
     assert.match(response.headers.get('Content-Security-Policy'), /default-src 'none'/)

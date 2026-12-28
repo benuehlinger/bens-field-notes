@@ -21,7 +21,7 @@ try {
     });
     page.setDefaultTimeout(5000);
     const response = await page.goto(origin);
-    assert.equal(response.headers()['cache-control'], 'no-store');
+    assert.equal(response.headers()['cache-control'], 'no-store, no-transform');
     assert.match(response.headers()['content-security-policy'], /default-src 'none'/);
     assert.equal((await page.request.get(origin + '/_worker.js')).status(), 404);
     await page.getByLabel('Password').fill('wrong');
