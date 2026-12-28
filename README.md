@@ -47,7 +47,7 @@ The build renders notebook files with Quarto after Astro, sharing the website’
 
 ## Publishing and recovery
 
-Production serves three standalone public pages. Follow the [manual release procedure](static-pages/README.md). The Astro build remains available locally.
+GitHub Actions tests and builds the site, then deploys `dist/` to the existing Cloudflare Pages project. Astro gives compiled CSS, JavaScript and fonts content-specific filenames so returning visitors receive matching assets.
 
 The repository and published site are public. Git history preserves the prior Quarto implementation and earlier finance journal. The pre-AI site is also recoverable at `archive/before-ai-engineering-20261125` (`7400d27`). `analysis/`, `worker/` and historical finance specs are retired infrastructure, outside the website build.
 
