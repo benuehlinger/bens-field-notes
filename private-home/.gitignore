@@ -1,0 +1,5 @@
+.wrangler/
+payload.js
+_worker.js
+release.json
+password
